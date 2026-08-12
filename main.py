@@ -1,87 +1,100 @@
-from fastapi import FastAPI, HTTPException , Response
-from tasks import tasks
-from typing import Optional
+from typing import List, Optional
+from fastapi import FastAPI, HTTPException, status
+from models import Task, TaskCreate, TaskUpdate
 
-app = FastAPI()
+app = FastAPI(title="Task Management API")
+
+
+
+
+
+
+db: List[Task] = []
+id_counter: int = 1
+
 
 
 
 @app.get("/")
 def read_root():
-    return { "name": "Task API", "version": "1.0", "endpoints": ["/tasks"] }
-
-
+    return {"message": "Hello, FastAPI!"}
 
 @app.get("/health")
-def health_check():
-    return { "status": "ok" }
+def healthcheck():
+    return {"status": "healthy"}
+
+
+@app.get("/tasks/stats")
+def get_task_stats():
+    total = len(db)
+    done_count = sum(1 for task in db if task.done)
+    undone_count = total - done_count
+    return {
+        "total_tasks": total,
+        "completed_tasks": done_count,
+        "pending_tasks": undone_count
+    }
 
 
 
-@app.get("/tasks")
-def get_tasks(done: Optional[bool] = None):  
-    if done is None:
-        return tasks
-    
-    return [task for task in tasks if task["done"] == done]
-
-
-
-@app.get("/tasks/search")
-def search_tasks(query: str):
-    return [task for task in tasks if query.lower() in task["title"].lower()]
+@app.get("/tasks/search", response_model=List[Task])
+def search_tasks(q: str):
+    return [task for task in db if q.lower() in task.title.lower()]
 
 
 
 
+@app.get("/tasks/filter", response_model=List[Task])
+def filter_tasks(done: bool):
+    return [task for task in db if task.done == done]
 
-@app.get("/tasks/{task_id}")
-def get_task(task_id: int):
-    for task in tasks:
-        if task["id"] == task_id:
+
+
+
+
+@app.get("/tasks", response_model=List[Task])
+def get_all_tasks():
+    return db
+
+
+
+@app.get("/tasks/{task_id}", response_model=Task)
+def get_task_by_id(task_id: int):
+    for task in db:
+        if task.id == task_id:
             return task
     raise HTTPException(status_code=404, detail="Task not found")
 
 
- 
-@app.post("/tasks",status_code=201)
-def create_task(task: dict):
-    task["id"] = len(tasks) + 1
-    task["done"] = False
-    tasks.append(task)
-    return { "message": "Task created successfully" }
+
+@app.post("/tasks", response_model=Task, status_code=status.HTTP_201_CREATED)
+def create_task(task_in: TaskCreate):
+    global id_counter
+    new_task = Task(id=id_counter, title=task_in.title, done=False)
+    id_counter += 1
+    db.append(new_task)
+    return new_task
 
 
-@app.put("/tasks/{task_id}")
-def update_task(task_id: int, task: dict):
 
-    if set(task.keys()) - {"title", "done"}:
-        raise HTTPException(status_code=400, detail="Invalid body")
-    for tsk in tasks:
-        if tsk["id"] == task_id:
-            if "title" in task:
-                tsk["title"] = task["title"]
-            if "done" in task:
-                tsk["done"] = task["done"]
-            return tsk
-
+@app.put("/tasks/{task_id}", response_model=Task)
+def update_task(task_id: int, task_in: TaskUpdate):
+    for task in db:
+        if task.id == task_id:
+            if task_in.title is not None:
+                task.title = task_in.title
+            if task_in.done is not None:
+                task.done = task_in.done
+            return task
     raise HTTPException(status_code=404, detail="Task not found")
 
 
 
-@app.delete("/tasks/{task_id}",status_code=204)
+
+@app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_task(task_id: int):
-    for task in tasks:
-        if task["id"] == task_id:
-            tasks.remove(task)
-            return Response(status_code=204)
-    return HTTPException(status_code=404, detail="Task not found")
-    
-
-
-
-@app.get("/stats")
-def get_stats():
-    return { "total": len(tasks), "done": len([task for task in tasks if task["done"]]),"open": len([task for task in tasks if not task["done"]]) }
-
-
+    for index, task in enumerate(db):
+        if task.id == task_id:
+            db.pop(index)
+            return
+    raise HTTPException(status_code=404, detail="Task not found")
