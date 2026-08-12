@@ -1,16 +1,10 @@
 from typing import List, Optional
+import sqlite3
 from fastapi import FastAPI, HTTPException, status
 from models import Task, TaskCreate, TaskUpdate
 
+
 app = FastAPI(title="Task Management API")
-
-
-
-
-
-
-db: List[Task] = []
-id_counter: int = 1
 
 
 
@@ -54,15 +48,24 @@ def filter_tasks(done: bool):
 
 @app.get("/tasks", response_model=List[Task])
 def get_all_tasks():
-    return db
+    with sqlite3.connect("tasks.db") as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM tasks")
+        rows = cursor.fetchall()
+        return [Task(id=row["id"], title=row["title"], done=bool(row["done"])) for row in rows]
 
 
 
 @app.get("/tasks/{task_id}", response_model=Task)
 def get_task_by_id(task_id: int):
-    for task in db:
-        if task.id == task_id:
-            return task
+    with sqlite3.connect("tasks.db") as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
+        row = cursor.fetchone()
+        if row:
+            return Task(id=row["id"], title=row["title"], done=bool(row["done"]))
     raise HTTPException(status_code=404, detail="Task not found")
 
 
