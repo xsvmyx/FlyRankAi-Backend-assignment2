@@ -1,10 +1,26 @@
 from typing import List, Optional
 import sqlite3
+import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, status
 from models import Task, TaskCreate, TaskUpdate
 
 
-app = FastAPI(title="Task Management API")
+def init_db():
+    db_exists = os.path.exists("tasks.db")
+    with sqlite3.connect("tasks.db") as conn:
+        if not db_exists:
+            with open("migration.sql", "r") as f:
+                script = f.read()
+            conn.executescript(script)
+            conn.commit()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+app = FastAPI(title="Task Management API", lifespan=lifespan)
 
 
 
