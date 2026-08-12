@@ -18,7 +18,7 @@ uvicorn main:app --reload
 
 ## Database Screenshot
 Here is a view of the database open in DB Browser:
-![DB Browser Screenshot](screenshot/screen.png)
+* ![DB Browser Screenshot](screenshot/screen.png)
 
 ## Example SQL Query (Stage 4)
 Here is an example query used to insert a new task:
